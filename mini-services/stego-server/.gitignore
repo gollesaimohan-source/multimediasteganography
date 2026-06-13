@@ -37,3 +37,7 @@ build/
 # Package manager lock files (keep only one)
 # yarn.lock
 # pnpm-lock.yaml
+
+# Data folder (contains users and messages database)
+data/
+package-lock.json

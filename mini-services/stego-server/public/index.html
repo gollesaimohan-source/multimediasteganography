@@ -18,6 +18,7 @@
         <button class="nav-btn" data-page="encode">Encode</button>
         <button class="nav-btn" data-page="decode">Decode</button>
         <button class="nav-btn" data-page="convert">Convert Video</button>
+        <button class="nav-btn" data-page="messenger">Messenger</button>
       </nav>
       <button class="theme-toggle" id="themeToggle" title="Toggle theme">
         <span class="theme-icon">🌙</span>
@@ -279,6 +280,117 @@
               <span class="result-icon" id="convertResultIcon">✅</span>
               <span class="result-message" id="convertResultMessage"></span>
             </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="messenger-page" style="display: none;">
+      <div class="page-content messenger-container">
+        <h2 class="page-title">Inbuilt Messenger</h2>
+        <div class="messenger-layout">
+          <!-- Left Panel: User Profile and Contact/Chat List -->
+          <div class="messenger-sidebar form-card">
+            <div class="profile-section">
+              <div id="authFormContainer">
+                <div class="form-group" style="margin-bottom: 10px;">
+                  <label class="form-label" for="messengerUsername">Username</label>
+                  <input type="text" id="messengerUsername" class="form-input" placeholder="Enter username..." required>
+                </div>
+                <div class="form-group" style="margin-bottom: 12px;">
+                  <label class="form-label" for="messengerPassword">Password</label>
+                  <input type="password" id="messengerPassword" class="form-input" placeholder="Enter password..." required>
+                </div>
+                <div class="username-setup" style="display: flex; gap: 8px;">
+                  <button id="loginBtn" class="btn btn-primary" style="flex: 1; min-height: 42px;">Login</button>
+                  <button id="registerBtn" class="btn btn-secondary" style="flex: 1; min-height: 42px;">Register</button>
+                </div>
+              </div>
+              <div id="profileStatusContainer" style="display: none;">
+                <p class="profile-status" id="profileStatus" style="font-weight: 600; margin-bottom: 8px;">Logged in as: -</p>
+                <button id="logoutBtn" class="btn btn-secondary btn-full" style="min-height: 36px; padding: 6px 12px; font-size: 13px;">Logout</button>
+              </div>
+            </div>
+            <div class="chat-list-section">
+              <h3 class="sidebar-title">Chats</h3>
+              <div class="chat-list" id="chatList">
+                <div class="chat-item active" data-recipient="global">
+                  <span class="chat-icon">👥</span>
+                  <span class="chat-name">Global Lobby</span>
+                </div>
+              </div>
+              <div class="start-chat-section">
+                <label class="form-label" for="newChatRecipient">Start Private Chat</label>
+                <div class="username-setup">
+                  <input type="text" id="newChatRecipient" class="form-input" placeholder="Recipient username...">
+                  <button id="startChatBtn" class="btn btn-secondary">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Panel: Chat Area -->
+          <div class="messenger-main form-card">
+            <!-- Chat Pane Header -->
+            <div class="chat-header">
+              <span class="chat-header-icon">👥</span>
+              <h3 class="chat-header-title" id="chatHeaderTitle">Global Lobby</h3>
+            </div>
+            
+            <!-- Messages Feed -->
+            <div class="messages-feed" id="messagesFeed">
+              <div class="feed-placeholder">Please register your username to start messaging.</div>
+            </div>
+
+            <!-- Send Stego Modal/Panel (Collapsible under input) -->
+            <div class="stego-attachment-panel" id="stegoAttachmentPanel" style="display: none;">
+              <div class="stego-panel-header">
+                <h4>Create & Send Stego</h4>
+                <button type="button" class="close-panel-btn" id="closeStegoPanelBtn">✕</button>
+              </div>
+              <form id="chatStegoForm">
+                <div class="form-group">
+                  <label class="form-label">Carrier File</label>
+                  <input type="file" id="chatCarrierFile" accept="image/*,audio/*,video/*" class="form-input" required>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Hide Type</label>
+                  <div class="data-type-selector">
+                    <label class="data-type-option">
+                      <input type="radio" name="chatDataType" value="text" checked>
+                      <span class="data-type-label">📝 Text</span>
+                    </label>
+                    <label class="data-type-option">
+                      <input type="radio" name="chatDataType" value="file">
+                      <span class="data-type-label">📁 File</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="form-group" id="chatTextMessageGroup">
+                  <label class="form-label">Secret Message</label>
+                  <textarea id="chatSecretMessage" class="form-textarea" placeholder="Enter secret message..."></textarea>
+                </div>
+                <div class="form-group" id="chatSecretFileGroup" style="display: none;">
+                  <label class="form-label">Secret File</label>
+                  <input type="file" id="chatSecretFile" class="form-input">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Password</label>
+                  <input type="password" id="chatStegoPassword" class="form-input" placeholder="Encryption password" required>
+                </div>
+                <button type="submit" id="sendStegoSubmitBtn" class="btn btn-primary btn-full">
+                  <span class="btn-text">Encode & Send</span>
+                  <span class="btn-loader" style="display: none;">⏳</span>
+                </button>
+              </form>
+            </div>
+
+            <!-- Chat Input Pane -->
+            <form id="chatInputForm" class="chat-input-area">
+              <button type="button" class="btn btn-secondary attach-btn" id="attachStegoBtn" title="Create & Send Stego">🔒 Stego</button>
+              <input type="text" id="chatMessageInput" class="form-input" placeholder="Type a message..." disabled>
+              <button type="submit" id="sendMsgBtn" class="btn btn-primary" disabled>Send</button>
+            </form>
           </div>
         </div>
       </div>

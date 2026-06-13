@@ -1,6 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import cors from 'cors';
+import crypto from 'crypto';
 import { writeFileSync, readFileSync, unlinkSync, existsSync, mkdirSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
@@ -491,6 +492,269 @@ app.post('/api/convert-video', upload.single('file'), async (req, res) => {
       if (existsSync(outputPath)) unlinkSync(outputPath);
     } catch (e) {}
     res.status(500).json({ success: false, error: error.message || 'Video conversion failed' });
+  }
+});
+
+// Chat attachment directory, messages store, and user database setup
+const chatDir = join(uploadDir, 'chat');
+const dataDir = join(__dirname, 'data');
+const messagesFilePath = join(dataDir, 'messages.json');
+const usersFilePath = join(dataDir, 'users.json');
+ensureDir(chatDir);
+ensureDir(dataDir);
+
+// Static routing for chat file downloads
+app.use('/uploads/chat', express.static(chatDir));
+
+// Load messages from file
+function loadMessages() {
+  try {
+    if (existsSync(messagesFilePath)) {
+      return JSON.parse(readFileSync(messagesFilePath, 'utf8'));
+    }
+  } catch (e) {
+    console.error('Failed to load messages:', e);
+  }
+  return [];
+}
+
+// Save messages to file
+function saveMessages(messages) {
+  try {
+    writeFileSync(messagesFilePath, JSON.stringify(messages, null, 2), 'utf8');
+  } catch (e) {
+    console.error('Failed to save messages:', e);
+  }
+}
+
+// Load users from file
+function loadUsers() {
+  try {
+    if (existsSync(usersFilePath)) {
+      return JSON.parse(readFileSync(usersFilePath, 'utf8'));
+    }
+  } catch (e) {
+    console.error('Failed to load users:', e);
+  }
+  return {};
+}
+
+// Save users to file
+function saveUsers(users) {
+  try {
+    writeFileSync(usersFilePath, JSON.stringify(users, null, 2), 'utf8');
+  } catch (e) {
+    console.error('Failed to save users:', e);
+  }
+}
+
+// Password hashing function (using Node's built-in pbkdf2)
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+  return `${salt}:${hash}`;
+}
+
+// Password verification function
+function verifyPassword(password, storedPassword) {
+  try {
+    const [salt, originalHash] = storedPassword.split(':');
+    const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
+    return hash === originalHash;
+  } catch (e) {
+    return false;
+  }
+}
+
+// In-memory active session store (token -> username)
+const activeSessions = new Map();
+
+// Token authentication middleware
+function authenticateToken(req, res, next) {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+  
+  if (!token) {
+    return res.status(401).json({ success: false, error: 'Authentication token is required' });
+  }
+  
+  const username = activeSessions.get(token);
+  if (!username) {
+    return res.status(403).json({ success: false, error: 'Invalid or expired session' });
+  }
+  
+  req.user = username; // username is saved in lowercase/normalized format
+  next();
+}
+
+// Separate multer instance for chat uploads (accepts all file types)
+const chatUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 1024 * 1024 * 100 // 100 MB max for chat files
+  }
+});
+
+// Authentication Routes
+app.post('/api/auth/register', (req, res) => {
+  const { username, password } = req.body;
+  
+  if (!username || !username.trim()) {
+    return res.status(400).json({ success: false, error: 'Username is required' });
+  }
+  if (!password || password.length < 6) {
+    return res.status(400).json({ success: false, error: 'Password must be at least 6 characters' });
+  }
+
+  const normalizedUsername = username.trim().toLowerCase();
+  
+  // Validation for system names
+  if (normalizedUsername === 'global' || normalizedUsername === 'system') {
+    return res.status(400).json({ success: false, error: 'Invalid or reserved username' });
+  }
+
+  const users = loadUsers();
+
+  if (users[normalizedUsername]) {
+    return res.status(400).json({ success: false, error: 'Username already taken' });
+  }
+
+  users[normalizedUsername] = hashPassword(password);
+  saveUsers(users);
+
+  // Generate session token
+  const token = crypto.randomBytes(32).toString('hex');
+  activeSessions.set(token, normalizedUsername);
+
+  res.json({ success: true, username: normalizedUsername, token });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { username, password } = req.body;
+  
+  if (!username || !username.trim() || !password) {
+    return res.status(400).json({ success: false, error: 'Username and password are required' });
+  }
+
+  const normalizedUsername = username.trim().toLowerCase();
+  const users = loadUsers();
+  const storedPassword = users[normalizedUsername];
+
+  if (!storedPassword || !verifyPassword(password, storedPassword)) {
+    return res.status(401).json({ success: false, error: 'Invalid username or password' });
+  }
+
+  // Generate session token
+  const token = crypto.randomBytes(32).toString('hex');
+  activeSessions.set(token, normalizedUsername);
+
+  res.json({ success: true, username: normalizedUsername, token });
+});
+
+app.post('/api/auth/logout', authenticateToken, (req, res) => {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+  if (token) {
+    activeSessions.delete(token);
+  }
+  res.json({ success: true });
+});
+
+// GET messages involving username (Protected)
+app.get('/api/messages', authenticateToken, (req, res) => {
+  const { username } = req.query;
+  if (!username) {
+    return res.status(400).json({ success: false, error: 'Username is required' });
+  }
+  
+  const normalizedUsername = username.trim().toLowerCase();
+  if (normalizedUsername !== req.user) {
+    return res.status(403).json({ success: false, error: 'Unauthorized: cannot access another user\'s messages' });
+  }
+
+  const messages = loadMessages();
+  const filtered = messages.filter(msg => 
+    msg.recipient === 'global' || 
+    msg.sender === normalizedUsername || 
+    msg.recipient === normalizedUsername
+  );
+  res.json({ success: true, messages: filtered });
+});
+
+// GET active users list + registered users (Protected)
+app.get('/api/active-users', authenticateToken, (req, res) => {
+  const messages = loadMessages();
+  const users = new Set();
+  
+  // Add users from messages
+  messages.forEach(msg => {
+    if (msg.sender) users.add(msg.sender.toLowerCase());
+    if (msg.recipient && msg.recipient !== 'global') users.add(msg.recipient.toLowerCase());
+  });
+
+  // Add all registered users
+  const registeredUsers = loadUsers();
+  Object.keys(registeredUsers).forEach(user => {
+    users.add(user);
+  });
+
+  res.json({ success: true, users: Array.from(users) });
+});
+
+// POST send new message (Protected)
+app.post('/api/messages', authenticateToken, chatUpload.single('file'), (req, res) => {
+  try {
+    const { sender, recipient, message, fileType, isStego } = req.body;
+    
+    if (!sender || !sender.trim()) {
+      return res.status(400).json({ success: false, error: 'Sender is required' });
+    }
+    if (!recipient || !recipient.trim()) {
+      return res.status(400).json({ success: false, error: 'Recipient is required' });
+    }
+
+    const normalizedSender = sender.trim().toLowerCase();
+    const normalizedRecipient = recipient.trim().toLowerCase();
+
+    if (normalizedSender !== req.user) {
+      return res.status(403).json({ success: false, error: 'Unauthorized: Sender must match authenticated session' });
+    }
+
+    const messages = loadMessages();
+    const newMessage = {
+      id: `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      sender: normalizedSender,
+      recipient: normalizedRecipient,
+      timestamp: Date.now(),
+      type: req.file ? 'file' : 'text'
+    };
+
+    if (req.file) {
+      ensureDir(chatDir);
+      const safeName = req.file.originalname.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const filename = `chat_${Date.now()}_${safeName}`;
+      const filePath = join(chatDir, filename);
+      writeFileSync(filePath, req.file.buffer);
+
+      newMessage.content = req.file.originalname;
+      newMessage.fileUrl = `/uploads/chat/${filename}`;
+      newMessage.fileType = fileType || getFileType(req.file.mimetype, req.file.originalname);
+      newMessage.fileSize = req.file.size;
+      newMessage.isStego = isStego === 'true' || isStego === true;
+    } else {
+      if (!message || !message.trim()) {
+        return res.status(400).json({ success: false, error: 'Message content or file is required' });
+      }
+      newMessage.content = message.trim();
+    }
+
+    messages.push(newMessage);
+    saveMessages(messages);
+
+    res.json({ success: true, message: newMessage });
+  } catch (error) {
+    console.error('[Send Message] Error:', error);
+    res.status(500).json({ success: false, error: error.message || 'Failed to send message' });
   }
 });
 

@@ -613,4 +613,747 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('encodeForm').addEventListener('submit', encode);
   document.getElementById('decodeForm').addEventListener('submit', decode);
   document.getElementById('convertForm').addEventListener('submit', convertVideo);
+
+  // Messenger DOM element event listeners
+  const loginBtn = document.getElementById('loginBtn');
+  if (loginBtn) loginBtn.addEventListener('click', loginUser);
+
+  const registerBtn = document.getElementById('registerBtn');
+  if (registerBtn) registerBtn.addEventListener('click', registerUser);
+
+  const logoutBtn = document.getElementById('logoutBtn');
+  if (logoutBtn) logoutBtn.addEventListener('click', logoutUser);
+
+  const startChatBtn = document.getElementById('startChatBtn');
+  if (startChatBtn) startChatBtn.addEventListener('click', startPrivateChat);
+
+  const attachStegoBtn = document.getElementById('attachStegoBtn');
+  if (attachStegoBtn) attachStegoBtn.addEventListener('click', toggleStegoPanel);
+
+  const closeStegoPanelBtn = document.getElementById('closeStegoPanelBtn');
+  if (closeStegoPanelBtn) closeStegoPanelBtn.addEventListener('click', () => {
+    document.getElementById('stegoAttachmentPanel').style.display = 'none';
+  });
+
+  const chatInputForm = document.getElementById('chatInputForm');
+  if (chatInputForm) chatInputForm.addEventListener('submit', sendTextMessage);
+
+  const chatStegoForm = document.getElementById('chatStegoForm');
+  if (chatStegoForm) chatStegoForm.addEventListener('submit', sendStegoFile);
+
+  setupChatDataTypeSelector();
 });
+
+// Messenger State Variables
+let currentUsername = localStorage.getItem('messenger_username') || '';
+let currentUserToken = localStorage.getItem('messenger_token') || '';
+let currentChatRecipient = 'global';
+let messengerPollInterval = null;
+let knownMessagesCount = 0;
+let activeChatRecipients = ['global']; // Sidebar chat destinations
+
+function initMessenger() {
+  const savedUsername = localStorage.getItem('messenger_username');
+  const savedToken = localStorage.getItem('messenger_token');
+  
+  if (savedUsername && savedToken) {
+    currentUsername = savedUsername;
+    currentUserToken = savedToken;
+    
+    document.getElementById('authFormContainer').style.display = 'none';
+    document.getElementById('profileStatusContainer').style.display = 'block';
+    document.getElementById('profileStatus').textContent = `Logged in as: ${currentUsername}`;
+    
+    enableChatInputs(true);
+    renderChatList();
+    fetchMessages();
+    startMessengerPolling();
+  } else {
+    document.getElementById('authFormContainer').style.display = 'block';
+    document.getElementById('profileStatusContainer').style.display = 'none';
+    enableChatInputs(false);
+  }
+}
+
+function startMessengerPolling() {
+  if (messengerPollInterval) clearInterval(messengerPollInterval);
+  
+  // Update messages and active list every 3 seconds
+  messengerPollInterval = setInterval(() => {
+    if (currentUsername && currentUserToken) {
+      fetchMessages();
+      updateActiveChats();
+    }
+  }, 3000);
+}
+
+function stopMessengerPolling() {
+  if (messengerPollInterval) {
+    clearInterval(messengerPollInterval);
+    messengerPollInterval = null;
+  }
+}
+
+function enableChatInputs(enabled) {
+  const msgInput = document.getElementById('chatMessageInput');
+  const sendBtn = document.getElementById('sendMsgBtn');
+  const attachBtn = document.getElementById('attachStegoBtn');
+  
+  if (msgInput) msgInput.disabled = !enabled;
+  if (sendBtn) sendBtn.disabled = !enabled;
+  if (attachBtn) attachBtn.disabled = !enabled;
+  
+  if (!enabled) {
+    document.getElementById('messagesFeed').innerHTML = 
+      '<div class="feed-placeholder">Please register or login to start messaging.</div>';
+  }
+}
+
+async function registerUser() {
+  const usernameInput = document.getElementById('messengerUsername');
+  const passwordInput = document.getElementById('messengerPassword');
+  
+  const username = usernameInput ? usernameInput.value.trim() : '';
+  const password = passwordInput ? passwordInput.value : '';
+  
+  if (!username) {
+    alert('Please enter a username');
+    return;
+  }
+  if (!password || password.length < 6) {
+    alert('Password must be at least 6 characters long');
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    
+    const data = await response.json();
+    if (data.success) {
+      currentUsername = data.username;
+      currentUserToken = data.token;
+      localStorage.setItem('messenger_username', currentUsername);
+      localStorage.setItem('messenger_token', currentUserToken);
+      
+      if (passwordInput) passwordInput.value = '';
+      initMessenger();
+    } else {
+      alert(data.error || 'Registration failed');
+    }
+  } catch (e) {
+    console.error('Registration error:', e);
+    alert('Network error during registration');
+  }
+}
+
+async function loginUser() {
+  const usernameInput = document.getElementById('messengerUsername');
+  const passwordInput = document.getElementById('messengerPassword');
+  
+  const username = usernameInput ? usernameInput.value.trim() : '';
+  const password = passwordInput ? passwordInput.value : '';
+  
+  if (!username || !password) {
+    alert('Please enter both username and password');
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    
+    const data = await response.json();
+    if (data.success) {
+      currentUsername = data.username;
+      currentUserToken = data.token;
+      localStorage.setItem('messenger_username', currentUsername);
+      localStorage.setItem('messenger_token', currentUserToken);
+      
+      if (passwordInput) passwordInput.value = '';
+      initMessenger();
+    } else {
+      alert(data.error || 'Login failed');
+    }
+  } catch (e) {
+    console.error('Login error:', e);
+    alert('Network error during login');
+  }
+}
+
+async function logoutUser() {
+  try {
+    await fetch(`${API_BASE}/auth/logout`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${currentUserToken}` }
+    });
+  } catch (e) {
+    console.error('Logout request failed:', e);
+  }
+  
+  // Clear local state
+  currentUsername = '';
+  currentUserToken = '';
+  localStorage.removeItem('messenger_username');
+  localStorage.removeItem('messenger_token');
+  
+  const usernameInput = document.getElementById('messengerUsername');
+  const passwordInput = document.getElementById('messengerPassword');
+  if (usernameInput) usernameInput.value = '';
+  if (passwordInput) passwordInput.value = '';
+  
+  stopMessengerPolling();
+  enableChatInputs(false);
+  
+  // Show auth fields
+  document.getElementById('authFormContainer').style.display = 'block';
+  document.getElementById('profileStatusContainer').style.display = 'none';
+  
+  // Reset chats
+  activeChatRecipients = ['global'];
+  currentChatRecipient = 'global';
+  document.getElementById('chatHeaderTitle').textContent = 'Global Lobby';
+  renderChatList();
+}
+
+function renderChatList() {
+  const chatListContainer = document.getElementById('chatList');
+  if (!chatListContainer) return;
+  
+  chatListContainer.innerHTML = '';
+  
+  activeChatRecipients.forEach(rec => {
+    const item = document.createElement('div');
+    item.className = `chat-item ${currentChatRecipient === rec ? 'active' : ''}`;
+    item.dataset.recipient = rec;
+    
+    const isGlobal = rec === 'global';
+    item.innerHTML = `
+      <span class="chat-icon">${isGlobal ? '👥' : '👤'}</span>
+      <span class="chat-name">${isGlobal ? 'Global Lobby' : rec}</span>
+    `;
+    
+    item.addEventListener('click', () => {
+      selectChat(rec);
+    });
+    
+    chatListContainer.appendChild(item);
+  });
+}
+
+function selectChat(recipient) {
+  currentChatRecipient = recipient;
+  const isGlobal = recipient === 'global';
+  document.getElementById('chatHeaderTitle').textContent = isGlobal ? 'Global Lobby' : recipient;
+  const headerIcon = document.querySelector('.chat-header-icon');
+  if (headerIcon) headerIcon.textContent = isGlobal ? '👥' : '👤';
+  
+  renderChatList();
+  fetchMessages(true); // force scroll to bottom
+}
+
+function startPrivateChat() {
+  const recipientInput = document.getElementById('newChatRecipient');
+  const recipient = recipientInput.value.trim();
+  if (!recipient) {
+    alert('Please enter a recipient username');
+    return;
+  }
+  if (recipient.toLowerCase() === 'global') {
+    alert('Cannot start a private chat with "global"');
+    return;
+  }
+  if (recipient.toLowerCase() === currentUsername.toLowerCase()) {
+    alert('Cannot start a private chat with yourself');
+    return;
+  }
+  
+  const normalizedRecipient = recipient.toLowerCase();
+  if (!activeChatRecipients.includes(normalizedRecipient)) {
+    activeChatRecipients.push(normalizedRecipient);
+  }
+  recipientInput.value = '';
+  selectChat(normalizedRecipient);
+}
+
+async function updateActiveChats() {
+  if (!currentUserToken) return;
+  try {
+    const response = await fetch(`${API_BASE}/active-users`, {
+      headers: { 'Authorization': `Bearer ${currentUserToken}` }
+    });
+    
+    if (response.status === 401 || response.status === 403) {
+      logoutUser();
+      return;
+    }
+    
+    const data = await response.json();
+    if (data.success) {
+      let changed = false;
+      data.users.forEach(user => {
+        if (user !== currentUsername && !activeChatRecipients.includes(user)) {
+          activeChatRecipients.push(user);
+          changed = true;
+        }
+      });
+      if (changed) {
+        renderChatList();
+      }
+    }
+  } catch (e) {
+    console.error('Error fetching active chats:', e);
+  }
+}
+
+async function fetchMessages(forceScroll = false) {
+  if (!currentUsername || !currentUserToken) return;
+  try {
+    const response = await fetch(`${API_BASE}/messages?username=${encodeURIComponent(currentUsername)}`, {
+      headers: { 'Authorization': `Bearer ${currentUserToken}` }
+    });
+    
+    if (response.status === 401 || response.status === 403) {
+      logoutUser();
+      return;
+    }
+    
+    const data = await response.json();
+    if (data.success) {
+      const allMessages = data.messages;
+      const filtered = allMessages.filter(msg => {
+        if (currentChatRecipient === 'global') {
+          return msg.recipient === 'global';
+        } else {
+          return (msg.sender === currentUsername && msg.recipient === currentChatRecipient) ||
+                 (msg.sender === currentChatRecipient && msg.recipient === currentUsername);
+        }
+      });
+      
+      const feed = document.getElementById('messagesFeed');
+      if (!feed) return;
+      const isAtBottom = feed.scrollHeight - feed.scrollTop <= feed.clientHeight + 100;
+      
+      if (filtered.length !== knownMessagesCount || forceScroll) {
+        knownMessagesCount = filtered.length;
+        renderMessages(filtered);
+        if (isAtBottom || forceScroll) {
+          feed.scrollTop = feed.scrollHeight;
+        }
+      }
+    }
+  } catch (e) {
+    console.error('Error fetching messages:', e);
+  }
+}
+
+function renderMessages(messages) {
+  const feed = document.getElementById('messagesFeed');
+  if (!feed) return;
+  feed.innerHTML = '';
+  
+  if (messages.length === 0) {
+    feed.innerHTML = '<div class="feed-placeholder">No messages in this chat yet. Start the conversation!</div>';
+    return;
+  }
+
+  messages.forEach(msg => {
+    const isSent = msg.sender === currentUsername;
+    const bubble = document.createElement('div');
+    bubble.className = `message-bubble ${isSent ? 'sent' : 'received'}`;
+    
+    const timeStr = new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    
+    let contentHtml = '';
+    if (msg.type === 'file') {
+      const isStego = msg.isStego;
+      const sizeStr = formatFileSize(msg.fileSize);
+      let fileIcon = '📄';
+      if (msg.fileType === 'image') fileIcon = '📷';
+      else if (msg.fileType === 'audio') fileIcon = '🎵';
+      else if (msg.fileType === 'video') fileIcon = '🎬';
+
+      contentHtml = `
+        <div class="message-attachment">
+          <div class="attachment-info">
+            <span class="attachment-icon">${fileIcon}</span>
+            <div class="attachment-details">
+              <span class="attachment-name">${msg.content}</span>
+              <span class="attachment-size">${sizeStr}</span>
+              ${isStego ? '<span class="attachment-tag">Encrypted Stego</span>' : ''}
+            </div>
+          </div>
+          <div class="attachment-actions">
+            <button class="attachment-btn-sm download-attachment-btn">📥 Download</button>
+            ${isStego ? `<button class="attachment-btn-sm decode-attachment-btn">🔓 Decode</button>` : ''}
+          </div>
+          ${isStego ? `
+          <div class="quick-decode-container" style="display: none;" id="decode_panel_${msg.id}">
+            <div class="quick-decode-input-row">
+              <input type="password" class="quick-decode-input" placeholder="Enter password..." id="decode_pwd_${msg.id}">
+              <button class="quick-decode-btn" data-msg-id="${msg.id}" data-url="${msg.fileUrl}">Decode</button>
+            </div>
+            <div class="quick-decode-result" style="display: none;" id="decode_res_${msg.id}"></div>
+          </div>
+          ` : ''}
+        </div>
+      `;
+    } else {
+      contentHtml = `<p class="message-text">${escapeHtml(msg.content)}</p>`;
+    }
+
+    bubble.innerHTML = `
+      <div class="message-meta">
+        <span class="message-sender">${isSent ? 'You' : msg.sender}</span>
+        <span class="message-time">${timeStr}</span>
+      </div>
+      ${contentHtml}
+    `;
+
+    // Attach download and decode handlers
+    if (msg.type === 'file') {
+      const dlBtn = bubble.querySelector('.download-attachment-btn');
+      if (dlBtn) {
+        dlBtn.addEventListener('click', () => {
+          const a = document.createElement('a');
+          a.href = msg.fileUrl;
+          a.download = msg.content;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        });
+      }
+
+      if (msg.isStego) {
+        const decToggleBtn = bubble.querySelector('.decode-attachment-btn');
+        const decPanel = bubble.querySelector(`#decode_panel_${msg.id}`);
+        if (decToggleBtn && decPanel) {
+          decToggleBtn.addEventListener('click', () => {
+            decPanel.style.display = decPanel.style.display === 'none' ? 'flex' : 'none';
+          });
+        }
+
+        const decSubmitBtn = bubble.querySelector(`.quick-decode-btn`);
+        if (decSubmitBtn) {
+          decSubmitBtn.addEventListener('click', () => {
+            performQuickDecode(msg.id, msg.fileUrl);
+          });
+        }
+      }
+    }
+
+    feed.appendChild(bubble);
+  });
+}
+
+function escapeHtml(text) {
+  const map = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;'
+  };
+  return text.replace(/[&<>"']/g, function(m) { return map[m]; });
+}
+
+async function sendTextMessage(e) {
+  e.preventDefault();
+  const input = document.getElementById('chatMessageInput');
+  const text = input.value.trim();
+  if (!text || !currentUserToken) return;
+  
+  input.disabled = true;
+  try {
+    const response = await fetch(`${API_BASE}/messages`, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${currentUserToken}`
+      },
+      body: JSON.stringify({
+        sender: currentUsername,
+        recipient: currentChatRecipient,
+        message: text
+      })
+    });
+    
+    if (response.status === 401 || response.status === 403) {
+      logoutUser();
+      return;
+    }
+
+    const data = await response.json();
+    if (data.success) {
+      input.value = '';
+      fetchMessages(true);
+    } else {
+      alert(data.error || 'Failed to send message');
+    }
+  } catch (err) {
+    console.error('Error sending message:', err);
+  } finally {
+    input.disabled = false;
+    input.focus();
+  }
+}
+
+async function performQuickDecode(msgId, fileUrl) {
+  const passwordInput = document.getElementById(`decode_pwd_${msgId}`);
+  const password = passwordInput ? passwordInput.value.trim() : '';
+  const resultDiv = document.getElementById(`decode_res_${msgId}`);
+  
+  if (!resultDiv) return;
+
+  if (!password) {
+    resultDiv.textContent = 'Password is required';
+    resultDiv.className = 'quick-decode-result error';
+    resultDiv.style.display = 'block';
+    return;
+  }
+
+  resultDiv.textContent = 'Decoding...';
+  resultDiv.className = 'quick-decode-result';
+  resultDiv.style.display = 'block';
+
+  try {
+    const fileResponse = await fetch(fileUrl);
+    const fileBlob = await fileResponse.blob();
+    const originalFilename = fileUrl.split('/').pop();
+    
+    const file = new File([fileBlob], originalFilename, { type: fileBlob.type });
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('password', password);
+
+    let url = `${API_BASE}/decode`;
+    if (!isLocalhost && !isStegoServer) url += '?XTransformPort=3030';
+
+    const decodeResponse = await fetch(url, {
+      method: 'POST',
+      body: formData
+    });
+    const decodeData = await decodeResponse.json();
+
+    if (decodeData.success) {
+      const decodedMessage = decodeData.message;
+      if (decodedMessage.startsWith('FILE::')) {
+        const parts = decodedMessage.split('::');
+        if (parts.length >= 4) {
+          const filename = parts[1];
+          const mimetype = parts[2];
+          const base64Data = parts[3];
+
+          resultDiv.innerHTML = `
+            <div><strong>Hidden File Found!</strong></div>
+            <div>Name: ${filename}</div>
+            <button class="attachment-btn-sm" id="download_quick_${msgId}" style="margin-top: 6px; background: var(--success-color); color: white;">📥 Download File</button>
+          `;
+          resultDiv.className = 'quick-decode-result success';
+
+          const quickDl = document.getElementById(`download_quick_${msgId}`);
+          if (quickDl) {
+            quickDl.onclick = () => {
+              const byteCharacters = atob(base64Data);
+              const byteNumbers = new Array(byteCharacters.length);
+              for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+              }
+              const byteArray = new Uint8Array(byteNumbers);
+              const blob = new Blob([byteArray], { type: mimetype });
+              const dlUrl = URL.createObjectURL(blob);
+
+              const a = document.createElement('a');
+              a.href = dlUrl;
+              a.download = filename;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(dlUrl);
+            };
+          }
+        } else {
+          resultDiv.textContent = 'Invalid file package';
+          resultDiv.className = 'quick-decode-result error';
+        }
+      } else {
+        resultDiv.innerHTML = `<strong>Decoded message:</strong> <br>${escapeHtml(decodedMessage)}`;
+        resultDiv.className = 'quick-decode-result success';
+      }
+    } else {
+      resultDiv.textContent = decodeData.error || 'Failed to decode. Wrong password?';
+      resultDiv.className = 'quick-decode-result error';
+    }
+  } catch (err) {
+    console.error(err);
+    resultDiv.textContent = 'Network or decoding error';
+    resultDiv.className = 'quick-decode-result error';
+  }
+}
+
+function toggleStegoPanel() {
+  const panel = document.getElementById('stegoAttachmentPanel');
+  if (!panel) return;
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+
+function setupChatDataTypeSelector() {
+  const radioButtons = document.querySelectorAll('input[name="chatDataType"]');
+  const textGroup = document.getElementById('chatTextMessageGroup');
+  const fileGroup = document.getElementById('chatSecretFileGroup');
+  const messageInput = document.getElementById('chatSecretMessage');
+  const secretFileInput = document.getElementById('chatSecretFile');
+
+  if (!radioButtons || !textGroup || !fileGroup) return;
+
+  radioButtons.forEach(radio => {
+    radio.addEventListener('change', (e) => {
+      if (e.target.value === 'text') {
+        textGroup.style.display = 'block';
+        fileGroup.style.display = 'none';
+        if (messageInput) messageInput.required = true;
+        if (secretFileInput) secretFileInput.required = false;
+      } else {
+        textGroup.style.display = 'none';
+        fileGroup.style.display = 'block';
+        if (messageInput) messageInput.required = false;
+        if (secretFileInput) secretFileInput.required = true;
+      }
+    });
+  });
+}
+
+async function sendStegoFile(e) {
+  e.preventDefault();
+  
+  const carrierFile = document.getElementById('chatCarrierFile').files[0];
+  const password = document.getElementById('chatStegoPassword').value;
+  const dataType = document.querySelector('input[name="chatDataType"]:checked').value;
+  
+  if (!carrierFile) {
+    alert('Please select a carrier file');
+    return;
+  }
+  if (!password) {
+    alert('Password is required');
+    return;
+  }
+  if (!currentUserToken) {
+    alert('Unauthorized: session not found');
+    return;
+  }
+
+  const btn = document.getElementById('sendStegoSubmitBtn');
+  const btnText = btn.querySelector('.btn-text');
+  const btnLoader = btn.querySelector('.btn-loader');
+  
+  btn.disabled = true;
+  btnText.style.display = 'none';
+  btnLoader.style.display = 'inline';
+
+  try {
+    let messageToSend = '';
+    if (dataType === 'file') {
+      const secretFile = document.getElementById('chatSecretFile').files[0];
+      if (!secretFile) {
+        alert('Please select a file to hide');
+        return;
+      }
+      const base64Data = await fileToBase64(secretFile);
+      messageToSend = `FILE::${secretFile.name}::${secretFile.type}::${base64Data}`;
+    } else {
+      messageToSend = document.getElementById('chatSecretMessage').value;
+      if (!messageToSend.trim()) {
+        alert('Secret message is required');
+        return;
+      }
+    }
+
+    const carrierFileType = getFileType(carrierFile);
+
+    const encodeFormData = new FormData();
+    encodeFormData.append('file', carrierFile);
+    encodeFormData.append('message', messageToSend);
+    encodeFormData.append('password', password);
+    if (carrierFileType !== 'unknown') {
+      encodeFormData.append('carrierType', carrierFileType);
+    }
+
+    let encodeUrl = `${API_BASE}/encode`;
+    if (!isLocalhost && !isStegoServer) encodeUrl += '?XTransformPort=3030';
+
+    const encodeResponse = await fetch(encodeUrl, {
+      method: 'POST',
+      body: encodeFormData
+    });
+
+    if (!encodeResponse.ok) {
+      const err = await encodeResponse.json();
+      throw new Error(err.error || 'Encoding failed');
+    }
+
+    const stegoBlob = await encodeResponse.blob();
+    const config = fileTypes[carrierFileType] || fileTypes.image;
+    const outputExtension = config.extension;
+    const stegoFile = new File([stegoBlob], `stego_${Date.now()}${outputExtension}`, { type: stegoBlob.type });
+
+    const chatFormData = new FormData();
+    chatFormData.append('sender', currentUsername);
+    chatFormData.append('recipient', currentChatRecipient);
+    chatFormData.append('file', stegoFile);
+    chatFormData.append('fileType', carrierFileType);
+    chatFormData.append('isStego', 'true');
+
+    const chatResponse = await fetch(`${API_BASE}/messages`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${currentUserToken}`
+      },
+      body: chatFormData
+    });
+    
+    if (chatResponse.status === 401 || chatResponse.status === 403) {
+      logoutUser();
+      return;
+    }
+
+    const chatData = await chatResponse.json();
+
+    if (chatData.success) {
+      document.getElementById('chatStegoForm').reset();
+      document.getElementById('stegoAttachmentPanel').style.display = 'none';
+      document.getElementById('chatTextMessageGroup').style.display = 'block';
+      document.getElementById('chatSecretFileGroup').style.display = 'none';
+      
+      fetchMessages(true);
+    } else {
+      alert(chatData.error || 'Failed to send stego file to chat');
+    }
+
+  } catch (err) {
+    console.error(err);
+    alert(err.message || 'Error creating or sending stego');
+  } finally {
+    btn.disabled = false;
+    btnText.style.display = 'inline';
+    btnLoader.style.display = 'none';
+  }
+}
+
+// Modify showPage helper to support initializing messenger
+const originalShowPage = showPage;
+showPage = function(pageName) {
+  originalShowPage(pageName);
+  if (pageName === 'messenger') {
+    initMessenger();
+  } else {
+    stopMessengerPolling();
+  }
+};
+
