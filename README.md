@@ -1,185 +1,154 @@
-# Secure Steganography System - Project Structure
+# 🔐 Secure Multimedia Steganography System
 
-**Live Site / Demo:** [https://cyber-fvci.onrender.com](https://cyber-fvci.onrender.com)
+**Live Demo:** [https://multimediasteganography.onrender.com](https://multimediasteganography.onrender.com)
 
-## 📁 Folder Structure & Purpose
-
-### Root Directory (`/home/z/my-project/` or your `2323/` folder)
-
-This is the **main project folder**. Here's what each folder/file does:
+> Hide secret messages or **any file** inside images, audio, or video — encrypted and invisible — with a built-in secure messenger.
 
 ---
 
-## 📂 Folders Explained:
+## ✨ Features
 
-### ✅ **NEEDED Folders:**
+### 🖼️ Multimedia Steganography
+- **Images** — JPEG, PNG, WebP, BMP, GIF, TIFF, AVIF, and more
+- **Audio** — MP3, WAV, AAC, M4A, OGG, FLAC, and more
+- **Video** — MP4, AVI, MOV, MKV, WebM, WMV, and more
 
-#### 1. **`mini-services/stego-server/`** ⭐ **MAIN PROJECT**
-- **Purpose**: This IS your steganography application
-- **Contains**:
-  - `index.js` - Express server (Node.js backend)
-  - `modules/encryption.js` - DES + AES encryption
-  - `modules/steganography.js` - LSB steganography
-  - `public/` - Frontend files (HTML, CSS, JS)
-  - `package.json` - Dependencies
+### 🔒 Security
+- **AES-256-GCM** encryption on all hidden data
+- **Password-protected** encoding and decoding
+- **Lossless output** (PNG / WAV / MKV) so hidden data survives encoding
 
-#### 2. **`public/`**
-- **Purpose**: Root web server files
-- **Contains**:
-  - `index.html` - Redirects to stego-server (port 3030)
-  - `logo.svg` - Red shield logo
-  - `robots.txt` - SEO file
+### 💬 Inbuilt Secure Messenger
+- Register and login with a username and password
+- Send and receive messages privately with other registered users
+- Attach steganography files directly inside chat
+- **PBKDF2 password hashing** for secure credential storage
+- Token-based session management
 
-#### 3. **`node_modules/`**
-- **Purpose**: Installed JavaScript packages
-- **Auto-generated**: Created by `bun install`
-- **Contains**: All npm packages (express, sharp, multer, etc.)
-
-#### 4. **`.git/`**
-- **Purpose**: Git version control
-- **Auto-generated**: Created by git init
-- **Contains**: Project history and versions
-
-#### 5. **`.zscripts/`**
-- **Purpose**: Build and start scripts
-- **Auto-generated**: Platform scripts
-- **Used by**: Deployment system
+### 📁 Hide Any Data
+- Text messages, passwords, notes
+- Files — images, PDFs, documents, audio, video, archives, etc.
 
 ---
 
-### ❌ **INFRASTRUCTURE FILES (Don't Delete):**
-
-- **`Caddyfile`** - Gateway configuration (routes port 3030)
-- **`bun.lock`** - Dependency lock file
-- **`package.json`** - Main project dependencies
-- **`.gitignore`** - Git ignore rules
-- **`.dockerignore`** - Docker ignore rules
-- **`dev.log`** - Development server logs
-
----
-
-## 🚀 How to Run:
-
-### **IMPORTANT: Always work in `mini-services/stego-server/` folder!**
+## 🚀 Quick Start (Local)
 
 ```bash
-# Navigate to the stego-server folder
+# 1. Navigate to the server folder
 cd mini-services/stego-server
 
-# Install dependencies (only first time)
-bun install
+# 2. Install dependencies
+npm install
 
-# Start the server
-bun run dev
+# 3. Start the server
+node index.js
 
-# Open browser
+# 4. Open in browser
 http://localhost:3030/
 ```
 
 ---
 
-## 📁 Simplified Structure (What You Should Focus On):
+## 🎯 How to Use
 
-```
-2323/ (your main folder)
-├── mini-services/
-│   └── stego-server/    ⭐ THIS IS YOUR APP
-│       ├── index.js      (Backend server)
-│       ├── modules/
-│       │   ├── encryption.js
-│       │   └── steganography.js
-│       └── public/         (Frontend)
-│           ├── index.html
-│           ├── styles.css
-│           ├── app.js
-│           └── logo.svg
-├── public/                (Root web redirect)
-│   └── index.html
-└── package.json
-```
+### Hiding a Text Message
+1. Go to **Encode** tab
+2. Upload a carrier file (image / audio / video)
+3. Select **📝 Text Message**
+4. Enter your secret message and a password
+5. Click **Encode & Encrypt**
+6. Download the stego file
 
----
+### Hiding a File
+1. Go to **Encode** tab
+2. Upload a carrier file
+3. Select **📁 File**
+4. Upload the file to hide and enter a password
+5. Click **Encode & Encrypt**
+6. Download the stego file
 
-## 🎯 What Each Part Does:
+### Extracting Hidden Data
+1. Go to **Decode** tab
+2. Upload the stego file (must be the same type as carrier)
+3. Enter the password
+4. Click **Decode & Decrypt**
+5. View your message or download the hidden file
 
-### **`mini-services/stego-server/`** - Your Complete App
-
-| File/Folder | Purpose | Frontend/Backend |
-|------------|---------|----------------|
-| `index.js` | Express server (Node.js) | Backend |
-| `modules/encryption.js` | DES + AES encryption | Backend |
-| `modules/steganography.js` | LSB hide/extract data | Backend |
-| `public/index.html` | Main UI page | Frontend |
-| `public/styles.css` | CSS styling | Frontend |
-| `public/app.js` | JavaScript logic | Frontend |
-| `public/logo.svg` | Red shield logo | Frontend |
-
-### **`public/`** - Root Web Files
-
-| File | Purpose |
-|------|---------|
-| `index.html` | Redirects to stego-server (port 3030) |
-| `logo.svg` | Logo for root page |
-| `robots.txt` | Search engine file |
+### Using the Messenger
+1. Go to **Messenger** tab
+2. **Register** a new account or **Login**
+3. Select a user to chat with
+4. Send messages or attach stego files
 
 ---
 
-## ❌ Files/Folders You Can Ignore (Infrastructure):
+## ⚠️ Important: Carrier Type Rule
 
-- `.git/` - Version control
-- `.zscripts/` - Build scripts
-- `node_modules/` - Dependencies (don't touch)
-- `dev.log` - Server logs
-- `Caddyfile` - Gateway config
-- `bun.lock` - Dependency lock
-- `package.json` - Root dependencies (not used directly)
+> You **MUST** use the same file type for encoding and decoding.
+
+| Encode With | Output | Decode With |
+|-------------|--------|-------------|
+| Any image | PNG (lossless) | PNG |
+| Any audio | WAV (lossless) | WAV |
+| Any video | MKV (lossless) | MKV |
 
 ---
 
-## 📝 Summary:
+## 📁 Project Structure
 
-**Your "total folder" (2323 or whatever you named it) is the project root.**
-
-**The ONLY folder you need to work in is:**
 ```
 mini-services/stego-server/
-```
-
-**Everything else is infrastructure that keeps the system running.**
-
----
-
-## 🔑 Key Points:
-
-1. **Navigate to**: `cd mini-services/stego-server`
-2. **Your app is**: Express server + HTML/CSS/JS frontend
-3. **Runs on**: Port 3030
-4. **Access at**: `http://localhost:3030/`
-5. **No Next.js** - We're using pure Node.js + HTML/CSS/JS
-
----
-
-## 🚫 Don't Delete These:
-
-- ❌ `mini-services/` - Your whole app!
-- ❌ `node_modules/` - Dependencies
-- ❌ `.git/` - Version control
-- ❌ `package.json` - Dependencies
-- ❌ `Caddyfile` - Gateway
-
----
-
-## ✅ Clean Project Structure (After Cleanup):
-
-```
-✅ mini-services/stego-server/  (YOUR APP)
-✅ public/                       (Redirect page)
-✅ node_modules/                  (Dependencies)
-✅ .git/                         (Version control)
-✅ .zscripts/                    (Build scripts)
-✅ Infrastructure files          (Caddyfile, bun.lock, etc.)
+├── index.js                      # Express server + Auth + Messenger API
+├── package.json                  # Dependencies
+├── Dockerfile                    # Docker config
+├── modules/
+│   ├── encryption.js             # AES-256-GCM encryption
+│   ├── steganography.js          # Image LSB steganography
+│   ├── audio-steganography.js    # Audio steganography
+│   ├── video-steganography.js    # Video steganography
+│   └── payload-envelope.js       # Data packaging
+├── public/
+│   ├── index.html                # Main UI (Encode / Decode / Messenger)
+│   ├── styles.css                # Styling
+│   ├── app.js                    # Frontend logic + Auth + Messenger
+│   └── logo.svg                  # Logo
+└── data/                         # Auto-created (not in git)
+    ├── users.json                # Registered users (hashed passwords)
+    └── messages.json             # Messenger messages
 ```
 
 ---
 
-**Bottom Line: Work in `mini-services/stego-server/` - that's your complete steganography application!** 🎯
+## 🌐 Deploy to Render
+
+### Node.js Deployment
+| Setting | Value |
+|---------|-------|
+| **Root Directory** | `mini-services/stego-server` |
+| **Build Command** | `npm install` |
+| **Start Command** | `node index.js` |
+
+---
+
+## 📊 Capacity Guidelines
+
+| Carrier | Approx. Hidden Data Capacity |
+|---------|------------------------------|
+| Image (1920×1080 RGB) | ~1.5 MB |
+| Audio (1 min, 44.1kHz stereo) | ~5 MB |
+| Video (1 min, 1080p) | ~2 MB |
+
+---
+
+## 🔧 Troubleshooting
+
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `Invalid file type for decoding` | Wrong carrier type | Use the same file type as encoding |
+| `Message too large` | Data exceeds capacity | Use a larger carrier file |
+| `No valid hidden message found` | Wrong password or file | Check password and stego file |
+| `Network error` | Server not running | Start server on port 3030 |
+
+---
+
+**Built with:** Node.js · Express · AES-256-GCM · LSB Steganography · PBKDF2 Auth

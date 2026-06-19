@@ -1,210 +1,162 @@
-# Secure Multimedia Steganography System
+# 🔐 Secure Multimedia Steganography System
 
-Hide **text messages or ANY file** (images, PDFs, documents, audio, video, etc.) inside images, audio, or video using AES-256-GCM encryption and LSB steganography.
+**Live Demo:** [https://multimediasteganography.onrender.com](https://multimediasteganography.onrender.com)
 
----
-
-## 🚀 Quick Start
-
-### 1. Navigate to stego-server
-```bash
-cd mini-services/stego-server
-```
-
-### 2. Install dependencies
-```bash
-bun install
-# OR
-npm install
-```
-
-### 3. Start the server
-```bash
-bun run dev
-# OR
-node index.js
-```
-
-### 4. Open in browser
-```
-http://localhost:3030/
-```
+> Hide secret messages or **any file** inside images, audio, or video — encrypted and invisible — with a built-in secure messenger.
 
 ---
 
 ## ✨ Features
 
-### ✅ Multiple Carrier Types
-- **Images**: ALL formats (JPEG, PNG, WebP, BMP, GIF, TIFF, AVIF, etc.)
-- **Audio**: ALL formats (MP3, WAV, AAC, M4A, OGG, FLAC, etc.)
-- **Video**: ALL formats (MP4, AVI, MOV, MKV, WebM, WMV, etc.)
+### 🖼️ Multimedia Steganography
+- **Images** — JPEG, PNG, WebP, BMP, GIF, TIFF, AVIF, and more
+- **Audio** — MP3, WAV, AAC, M4A, OGG, FLAC, and more
+- **Video** — MP4, AVI, MOV, MKV, WebM, WMV, and more
 
-### ✅ Lossless Output (Reliable Decoding)
-- **Image output**: PNG (lossless)
-- **Audio output**: WAV (lossless PCM)
-- **Video output**: MKV (lossless FFV1)
-- Lossless output is required so LSB data survives encoding/decoding
+### 🔒 Security
+- **AES-256-GCM** encryption on all hidden data
+- **Password-protected** encoding and decoding
+- **Lossless output** (PNG / WAV / MKV) so hidden data survives encoding
 
-### ✅ Hide Any Data Type
-- **Text Messages**: Secret words, passwords, notes
-- **Files**: Images, PDFs, documents, audio, video, archives, etc.
+### 💬 Inbuilt Secure Messenger
+- Register and login with a username and password
+- Send and receive messages privately with other registered users
+- Attach steganography files directly inside chat
+- **PBKDF2 password hashing** for secure credential storage
+- Token-based session management
 
-### ✅ Security
-- **Encryption**: AES-256-GCM
-- **Password protection**: Required for both encoding and decoding
-- **Carrier type validation**: Must use same file type for encoding/decoding
+### 📁 Hide Any Data
+- Text messages, passwords, notes
+- Files — images, PDFs, documents, audio, video, archives, etc.
 
-### ✅ No File Size Limits
-- Within your instance's capacity
-- Larger carriers = more hidden data capacity
+---
+
+## 🚀 Quick Start (Local)
+
+```bash
+# 1. Navigate to this folder
+cd mini-services/stego-server
+
+# 2. Install dependencies
+npm install
+
+# 3. Start the server
+node index.js
+
+# 4. Open in browser
+http://localhost:3030/
+```
 
 ---
 
 ## 🎯 How to Use
 
-### Hiding a Text Message:
-1. Go to **Encode** page
-2. Upload carrier file (image/audio/video)
-3. Select **"📝 Text Message"**
-4. Enter your secret message
-5. Enter password
-6. Click **"Encode & Encrypt"**
-7. Download stego file
+### Hiding a Text Message
+1. Go to **Encode** tab
+2. Upload a carrier file (image / audio / video)
+3. Select **📝 Text Message**
+4. Enter your secret message and a password
+5. Click **Encode & Encrypt**
+6. Download the stego file
 
-### Hiding a File:
-1. Go to **Encode** page
-2. Upload carrier file (image/audio/video)
-3. Select **"📁 File (Image, PDF, Doc, etc.)"**
-4. Upload the file you want to hide
-5. Enter password
-6. Click **"Encode & Encrypt"**
-7. Download stego file
+### Hiding a File
+1. Go to **Encode** tab
+2. Upload a carrier file
+3. Select **📁 File**
+4. Upload the file to hide and enter a password
+5. Click **Encode & Encrypt**
+6. Download the stego file
 
-### Extracting Data:
-1. Go to **Decode** page
-2. Upload stego file (MUST be same type as carrier used for encoding)
-3. Enter password
-4. Click **"Decode & Decrypt"**
-5. See your message or download the hidden file
+### Extracting Hidden Data
+1. Go to **Decode** tab
+2. Upload the stego file (must be same type as carrier)
+3. Enter the password
+4. Click **Decode & Decrypt**
+5. View your message or download the hidden file
+
+### Using the Messenger
+1. Go to **Messenger** tab
+2. **Register** a new account or **Login**
+3. Select a user to chat with
+4. Send messages or attach stego files
 
 ---
 
-## ⚠️ Important: Carrier Type Validation
+## ⚠️ Important: Carrier Type Rule
 
-**You MUST use the same file type for encoding and decoding!**
+> You **MUST** use the same file type for encoding and decoding.
 
-### Examples (Lossless output):
-- ✅ Encode MP4 → Download MKV → Decode MKV
-- ✅ Encode AVI → Download MKV → Decode MKV
-- ✅ Encode MP3 → Download WAV → Decode WAV
-- ✅ Encode WAV → Download WAV → Decode WAV
-- ✅ Encode PNG → Download PNG → Decode PNG
-- ❌ Encode MP4 → Decode MP4 ❌ **(Lossy, will fail)**
-- ❌ Encode MP3 → Decode MP3 ❌ **(Lossy, will fail)**
+| Encode With | Output | Decode With |
+|-------------|--------|-------------|
+| Any image | PNG (lossless) | PNG |
+| Any audio | WAV (lossless) | WAV |
+| Any video | MKV (lossless) | MKV |
 
-**Important Note:**
-- When you upload video, the output will be **MKV (lossless)**
-- When you upload audio, the output will be **WAV (lossless)**
-- When you upload images, the output will be **PNG (lossless)**
+---
 
-**Error message if wrong type:**
-> "Invalid file type for decoding. This stego file was created using a video carrier. Please upload the correct file type (video) for decoding."
+## 📁 Project Structure
+
+```
+stego-server/
+├── index.js                      # Express server + Auth + Messenger API
+├── package.json                  # Dependencies
+├── Dockerfile                    # Docker config
+├── modules/
+│   ├── encryption.js             # AES-256-GCM encryption
+│   ├── steganography.js          # Image LSB steganography
+│   ├── audio-steganography.js    # Audio steganography
+│   ├── video-steganography.js    # Video steganography
+│   └── payload-envelope.js       # Data packaging
+├── public/
+│   ├── index.html                # Main UI (Encode / Decode / Messenger)
+│   ├── styles.css                # Styling
+│   ├── app.js                    # Frontend logic + Auth + Messenger
+│   └── logo.svg                  # Logo
+└── data/                         # Auto-created (not in git)
+    ├── users.json                # Registered users (hashed passwords)
+    └── messages.json             # Messenger messages
+```
+
+---
+
+## 🌐 Deploy to Render
+
+| Setting | Value |
+|---------|-------|
+| **Root Directory** | `mini-services/stego-server` |
+| **Build Command** | `npm install` |
+| **Start Command** | `node index.js` |
+
+---
+
+## 📊 Capacity Guidelines
+
+| Carrier | Approx. Hidden Data Capacity |
+|---------|------------------------------|
+| Image (1920×1080 RGB) | ~1.5 MB |
+| Audio (1 min, 44.1kHz stereo) | ~5 MB |
+| Video (1 min, 1080p) | ~2 MB |
 
 ---
 
 ## 🔧 Troubleshooting
 
-### Issue: "Invalid file type for decoding"
-**Cause**: You're using a different file type than what was used for encoding.
-**Fix**: Upload the same file type (image/audio/video) that was used during encoding.
-
-### Issue: "Message too large"
-**Cause**: Secret data exceeds carrier file capacity.
-**Fix**: Use a larger carrier file or smaller secret. (The server auto-compresses when it helps, but limits still apply.)
-
-### Issue: "Network error"
-**Cause**: Server not running or wrong port.
-**Fix**: Make sure server is running on port 3030.
-
-### Issue: "No valid hidden message found"
-**Cause**: Wrong password, wrong file, or corrupted file.
-**Fix**: Use the same password and correct stego file.
-
----
-
-## 📊 File Structure
-
-```
-stego-server/
-├── package.json          # Dependencies
-├── index.js              # Express server
-├── Dockerfile            # Docker configuration
-├── build.sh              # Build script for Node.js deployment
-├── .gitignore            # Git exclusions
-├── .dockerignore         # Docker exclusions
-├── modules/
-│   ├── encryption.js     # AES-256-GCM encryption
-│   ├── steganography.js  # Image steganography
-│   ├── audio-steganography.js  # Audio steganography
-│   └── video-steganography.js  # Video steganography
-└── public/
-    ├── index.html        # Main UI
-    ├── styles.css        # Styles
-    ├── app.js            # Frontend logic
-    └── logo.svg          # Logo
-```
-
----
-
-## 🚀 Deploy to Render
-
-### Option 1: Docker (Recommended)
-- Environment: **Docker**
-- Build Command: *(leave empty)*
-- Start Command: *(leave empty)*
-
-### Option 2: Node.js
-- Environment: **Node**
-- Build Command: `bash build.sh && npm install`
-- Start Command: `node index.js`
-
----
-
-## 🎯 Testing
-
-Start with:
-1. Small carrier file (under 1MB)
-2. Short message or small file (under 100KB)
-3. Simple password (test with "test123")
-
-If basic test works, try larger files!
-
----
-
-## 📝 Capacity Guidelines
-
-| Carrier Type | Approx. Capacity |
-|--------------|------------------|
-| Image (1920x1080, RGB) | ~1.5 MB |
-| Audio (1 min, 44.1kHz, stereo) | ~5 MB |
-| Video (1 min, 1080p, 1 fps) | ~2 MB |
-
----
-
-## 🔍 Debug Mode
-
-Open browser console (F12) to see:
-- API requests
-- Error messages
-- Upload progress
+| Error | Cause | Fix |
+|-------|-------|-----|
+| `Invalid file type for decoding` | Wrong carrier type | Use same file type as encoding |
+| `Message too large` | Data exceeds capacity | Use a larger carrier file |
+| `No valid hidden message found` | Wrong password or file | Check password and stego file |
+| `Network error` | Server not running | Start server on port 3030 |
 
 ---
 
 ## Need Help?
 
-Check:
 1. ✅ Server is running on port 3030
 2. ✅ Using same file type for encode/decode
 3. ✅ Using same password for encode/decode
-4. ✅ Browser console for errors
-5. ✅ Server terminal for errors
+4. ✅ Check browser console (F12) for errors
+
+---
+
+**Built with:** Node.js · Express · AES-256-GCM · LSB Steganography · PBKDF2 Auth
